@@ -362,15 +362,24 @@ export async function createHarness({
     draw(([t, s, g]) => window.showCard(t, s, g), [title, sub, tag]);
   const hideCard = () => draw(() => window.hideCard());
 
-  /**
-   * The narration bar. Hold long enough to actually be read: ~2.4s minimum.
-   * With autoCheckpoints each caption also marks a checkpoint; an empty one,
-   * which only clears the bar, does not.
-   */
+  // Capture the words separately so the player can show and speak the same
+  // cue independently. A non-recording preview still shows the studio overlay.
+  const subtitles = [];
   const caption = async (text, holdMs = 2400) => {
-    await draw((t) => window.setCaption(t), text);
-    if (autoCheckpoints && text) await checkpoint(`caption-${slug(text, 40)}`);
-    await pause(holdMs);
+    const line = text.trim();
+    if (!record) await draw((t) => window.setCaption(t), text);
+    const start = Date.now() - t0;
+    if (autoCheckpoints && line) await checkpoint(`caption-${slug(line, 40)}`);
+    if (testMode || !record || !line) return pause(holdMs);
+
+    // Budget roughly 140 words/minute, or 4 syllabic characters/second
+    // for scripts without spaces. A requested longer hold still wins.
+    const syllables = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu;
+    const characters = line.match(syllables)?.length ?? 0;
+    const words = line.replace(syllables, ' ').match(/[\p{L}\p{N}][^\s]*/gu)?.length ?? 0;
+    const duration = Math.max(holdMs, 2400, 450 + words * 430 + characters * 250);
+    await pause(duration);
+    subtitles.push({ start: start / 1000, end: (Date.now() - t0) / 1000, text: line });
   };
 
   /**
@@ -576,6 +585,14 @@ export async function createHarness({
     // page would hold the process open long after the take is done.
     server.closeAllConnections?.();
     videoPath = video ? await video.path() : null;
+    if (videoPath && subtitles.length) {
+      try {
+        writeFileSync(`${videoPath}.subtitles.json`, JSON.stringify(subtitles, null, 2) + '\n');
+      } catch (error) {
+        settleUpload({ status: 'failed', reason: error.message });
+        throw error;
+      }
+    }
     const result = await uploadRun(outcome, durationMs);
     settleUpload(result);
     if (siw || required) {
@@ -588,7 +605,7 @@ export async function createHarness({
 
   return {
     context, page, app, frame, viewport, appUrl, wrapperPort: port,
-    card, hideCard, caption, note, ring,
+    card, hideCard, caption, subtitles, note, ring,
     cursorTo, look, click, typeInto, ringClick,
     loadUrl, loadApp, signInIfNeeded, finish,
     upload, t0, mode, checkpoint,

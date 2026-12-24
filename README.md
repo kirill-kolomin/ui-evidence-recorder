@@ -7,7 +7,7 @@ Playwright screencasts.
 A plain screencast opens on a blank page while the app boots, clicks land with no
 visible pointer, and nothing says what is being demonstrated. This plugin supplies
 both the technique and the code: a studio page that never navigates and hosts the
-overlays, plus a driver with a drawn cursor, highlight rings, a narration bar,
+overlays, plus a driver with a drawn cursor, highlight rings, timed subtitles,
 title cards and severity-coloured notes.
 
 ## Contents
@@ -69,3 +69,12 @@ and the log as a run to a Show It Works storage. Without it nothing changes. See
 ## Licence
 
 MIT — see `LICENSE`.
+
+
+## Timed subtitles
+
+In recorded demos, `h.caption(text, holdMs)` keeps the frame clear and allows
+time to speak the line. After `await h.finish()`, `h.subtitles` and the adjacent
+`<videoPath>.subtitles.json` contain the same public `{ start, end, text }`
+entries, in seconds. Pass them as `subtitles` when registering the final
+video with Show It Works. Retiming the video also requires retiming its cues.

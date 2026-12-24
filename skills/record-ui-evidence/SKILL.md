@@ -75,9 +75,12 @@ Full option and helper reference: `references/api.md`.
 
 ## Rules that make the video worth watching
 
-- **Narrate every phase.** The caption bar is the only thing telling the viewer
-  what they are looking at. A phase with no caption leaves the previous one's
-  text on screen, which actively misinforms. Hold captions 2.4–6s.
+- **Narrate every phase.** Write one short, public sentence in the project's
+  language per `h.caption()`. Recordings keep the image clear. After
+  `await h.finish()`, pass `h.subtitles` (also saved next to the recording as
+  `<videoPath>.subtitles.json`) to `create_video_upload` as `subtitles`.
+  Use an uncut take or adjust every cue for cuts, speed changes and intros.
+  Each hold allows time for natural speech. Keep titles and notes concise.
 - **Never let a viewer watch a blank screen.** Hold the title card over the boot,
   and cut the waiting: the harness does this for you in `loadUrl`.
 - **Highlight before you click, and highlight what matters.** `click()` rings its

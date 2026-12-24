@@ -566,3 +566,25 @@ test('loadShowItWorks: explicit dir, then $EVIDENCE_SHOWITWORKS, then bare impor
     process.chdir(join(TMP, 'cwd'));
   }
 });
+
+test('recorded demo captions use the capture clock, leave frames clear and budget time to speak', async () => {
+  const h = await start({ root: freshRoot() });
+  const clock = Date.now;
+  let now = h.t0 + 1250;
+  Date.now = () => now;
+  try {
+    h.page.waitForTimeout = async ms => { now += ms; };
+    await h.caption('  Открываем список всех записей на главной странице.  ', 300);
+    await h.caption('', 500);
+    await h.caption('保存更改。', 4500);
+    const file = await h.finish();
+    assert.deepEqual(h.subtitles, [
+      { start: 1.25, end: 4.71, text: 'Открываем список всех записей на главной странице.' },
+      { start: 5.21, end: 9.71, text: '保存更改。' },
+    ]);
+    assert.deepEqual(JSON.parse(readFileSync(file + '.subtitles.json', 'utf8')), h.subtitles);
+    assert.equal(evaluated().some(([fn]) => fn === 'setCaption'), false);
+  } finally {
+    Date.now = clock;
+  }
+});

@@ -76,7 +76,7 @@ that exists only for a viewer is dropped.
 | `card`, `hideCard`, `note`, `ring`, the ring and click ripple of `click`/`look`/`ringClick` | drawn | nothing; the studio's layers are hidden once at start, so the opening card cannot intercept a click |
 | `cursorTo` | drawn cursor glides, real mouse in 12 steps | real mouse only, in one step (hover states still apply) |
 | `typeInto` | `delay` per key, 55 ms by default | `delay: 0` |
-| `caption(text)` | drawn and held | nothing drawn |
+| `caption(text)` | saved as timed text and held when recording | nothing drawn |
 | `autoCheckpoints` default | `false` | `true` |
 
 Holds you write yourself — `h.page.waitForTimeout(…)` in a scenario — are yours
@@ -146,7 +146,7 @@ With `autoCheckpoints` (the default in test mode):
 |---|---|
 | `card(title, sub?, tag?)` | Show the full-screen title card. `tag` defaults to `brand`. |
 | `hideCard()` | Reveal the app behind it. |
-| `caption(text, holdMs = 2400)` | The narration bar. Awaits the hold, so it doubles as the scenario's pacing. With `autoCheckpoints`, also a checkpoint. |
+| `caption(text, holdMs = 2400)` | Stores a cue in `h.subtitles` and waits at least the requested hold or the estimated speaking time. Recording a demo writes `<videoPath>.subtitles.json` alongside the video. Unrecorded previews still draw the bar. With `autoCheckpoints`, also a checkpoint. |
 | `note(text, kind?)` | Top-right note. `kind` is `'info' \| 'pass' \| 'fail'`; omitted, it is read off a leading `PASS`/`FAIL`. `note('')` clears it. |
 | `ring(box \| null, label?)` | Draw the highlight ring by hand from a bounding box. Rarely needed directly. |
 
