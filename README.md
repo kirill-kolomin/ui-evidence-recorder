@@ -73,8 +73,10 @@ MIT — see `LICENSE`.
 
 ## Where comments appear
 
-Standalone takes keep comments in the video by default. Choose `captionMode: 'subtitles'`
-for a switchable track only. For Show It Works videos, use mixed mode.
+Standalone takes keep comments in the video by default. Embed technical
+descriptions, configuration rules and exact values in the frame. For Show It Works
+walkthroughs, use `captionMode: 'subtitles'` to describe actions and results on
+screen. Choose mixed mode when a recording needs both.
 
 ```js
 const h = await createHarness({ scenario: 'projects', appUrl, captionMode: 'mixed' });

@@ -76,14 +76,19 @@ Full option and helper reference: `references/api.md`.
 ## Choose where comments appear
 
 Respect the user's choice. For a standalone video, use the default
-`captionMode: 'embedded'` so the file makes sense in any player. For a Show It
-Works upload that accepts `subtitles`, set `captionMode: 'mixed'`. Choose
-`'subtitles'` if the user wants all captions switchable. If the destination
-cannot receive a separate track, prefer embedded comments.
+`captionMode: 'embedded'` so the file makes sense in any player. If the destination cannot
+receive a separate track, prefer embedded comments. For Show It Works with
+subtitle support, choose by what the viewer needs from each comment.
 
-In mixed mode, place spoken explanations in subtitles. Keep public website
-addresses, REST methods and paths, commands and IDs in the image when viewers
-need their exact spelling. The recorder detects common URLs and API paths.
+- Embed technical descriptions viewers will want to check in the frame.
+  This includes configuration rules, limits, commands, IDs and request parameters.
+- Use `captionMode: 'subtitles'` for a walkthrough. Subtitle the actions,
+  what changes on screen and the result so viewers can hide or hear the steps.
+- Use `captionMode: 'mixed'` for both. For example, embed “Maximum file size
+  is 20 MB” and subtitle “The uploader rejects this larger file.”
+
+The recorder detects common URLs and API paths in mixed mode. Explicitly mark
+other technical descriptions with `{ mode: 'embedded' }`.
 For anything ambiguous, pass `{ mode: 'embedded' }` or `{ mode: 'subtitles' }`
 as the second argument to `h.caption`. Use `h.note('GET /api/projects')` for a
 technical label beside a simultaneous spoken explanation, then clear it with
