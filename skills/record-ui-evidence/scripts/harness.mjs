@@ -49,18 +49,20 @@ async function loadChromium(explicitPath) {
     if (candidate) attempts.push(pathToFileURL(resolvePath(candidate)).href);
   }
   attempts.push('playwright');
+  try {
+    const req = createRequire(resolvePath(process.cwd(), 'package.json'));
+    attempts.push(pathToFileURL(req.resolve('playwright')).href);
+  } catch {
+    /* No project-local installation. */
+  }
   for (const spec of attempts) {
     try {
-      return (await import(spec)).chromium;
+      const mod = await import(spec);
+      const chromium = mod.chromium ?? mod.default?.chromium;
+      if (chromium?.launchPersistentContext) return chromium;
     } catch {
       /* try the next candidate */
     }
-  }
-  try {
-    const req = createRequire(resolvePath(process.cwd(), 'package.json'));
-    return (await import(pathToFileURL(req.resolve('playwright')).href)).chromium;
-  } catch {
-    /* fall through to the error below */
   }
   throw new Error(
     'Playwright could not be resolved. Install it in the project you are recording, ' +
@@ -205,6 +207,8 @@ function serveWrapper(wrapperPath, port) {
  *   { apiKey, storage, baseUrl, flow, git, corePath, required }. See ../references/api.md.
  * @param {'demo'|'test'} [opts.mode] 'demo' (default) paces and draws for the camera; 'test'
  *   runs the same actions without a single hold or overlay.
+ * @param {'embedded'|'subtitles'|'mixed'} [opts.captionMode] Default 'embedded' for standalone video.
+ *   Use 'mixed' for Show It Works to keep technical labels in the image.
  * @param {boolean} [opts.autoCheckpoints] Checkpoint every caption and every load. Default: mode === 'test'.
  * @param {string} [opts.testIdAttribute] Attribute structural snapshots key elements by. Default 'data-testid'.
  */
@@ -226,12 +230,16 @@ export async function createHarness({
   signInSelectors = {},
   showitworks = {},
   mode = 'demo',
+  captionMode = 'embedded',
   autoCheckpoints = mode === 'test',
   testIdAttribute = 'data-testid',
 } = {}) {
   if (!scenario) throw new Error('createHarness needs a scenario name');
   if (!appUrl) throw new Error('createHarness needs an appUrl');
   if (mode !== 'demo' && mode !== 'test') throw new Error(`createHarness mode must be 'demo' or 'test', not ${JSON.stringify(mode)}`);
+  if (!['embedded', 'subtitles', 'mixed'].includes(captionMode)) {
+    throw new Error("captionMode must be 'embedded', 'subtitles' or 'mixed'");
+  }
   const testMode = mode === 'test';
 
   const PROFILE = `${root}/profile`;
@@ -362,15 +370,30 @@ export async function createHarness({
     draw(([t, s, g]) => window.showCard(t, s, g), [title, sub, tag]);
   const hideCard = () => draw(() => window.hideCard());
 
-  // Capture the words separately so the player can show and speak the same
-  // cue independently. A non-recording preview still shows the studio overlay.
   const subtitles = [];
-  const caption = async (text, holdMs = 2400) => {
+  let barVisible = false;
+  let usedBar = false;
+  // Keep exact addresses legible. Callers can override ambiguous cases per line.
+  const address = /https?:\/\/|www\.|\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\/|(?:^|\s)\/(?:api|v\d+)(?:\/|\b)|\b(?:[\w-]+\.)+[a-z]{2,}(?:[/:?#]|\s|$)/iu;
+  const caption = async (text, options = 2400) => {
+    const { holdMs = 2400, mode } = typeof options === 'number' ? { holdMs: options } : options;
+    if (mode !== undefined && mode !== 'embedded' && mode !== 'subtitles') {
+      throw new Error("caption mode must be 'embedded' or 'subtitles'");
+    }
     const line = text.trim();
-    if (!record) await draw((t) => window.setCaption(t), text);
+    const target = mode ?? (captionMode === 'mixed'
+      ? (address.test(line) ? 'embedded' : 'subtitles')
+      : captionMode);
+    const embedded = !record || target === 'embedded';
+    if (embedded || barVisible) {
+      const label = embedded ? line : '';
+      await draw((t) => window.setCaption(t), label);
+      barVisible = !!label;
+      if (barVisible && !testMode) usedBar = true;
+    }
     const start = Date.now() - t0;
     if (autoCheckpoints && line) await checkpoint(`caption-${slug(line, 40)}`);
-    if (testMode || !record || !line) return pause(holdMs);
+    if (testMode || embedded || !line) return pause(holdMs);
 
     // Budget roughly 140 words/minute, or 4 syllabic characters/second
     // for scripts without spaces. A requested longer hold still wins.
@@ -575,6 +598,12 @@ export async function createHarness({
     closed = true;
     // Read defensively: 1.1.0 ignored arguments, so `.then(h.finish)` must keep working.
     const outcome = options?.outcome ?? 'unknown';
+    // Chromium can stop writing frames slightly before the capture clock.
+    // Leave a short tail only if the final cue reaches the end of the take.
+    if (subtitles.length) {
+      const tail = subtitles.at(-1).end * 1000 + 400 - (Date.now() - t0);
+      if (tail > 0) await pause(tail).catch(() => {}); // The page may already have closed.
+    }
     const durationMs = Date.now() - t0;
     // Stop listening before the close aborts whatever the app still had in flight.
     detach?.();
@@ -606,6 +635,11 @@ export async function createHarness({
   return {
     context, page, app, frame, viewport, appUrl, wrapperPort: port,
     card, hideCard, caption, subtitles, note, ring,
+    // Report what actually appeared, even if every line overrode the default.
+    get captionMode() {
+      if (usedBar) return subtitles.length ? 'mixed' : 'embedded';
+      return subtitles.length ? 'subtitles' : null;
+    },
     cursorTo, look, click, typeInto, ringClick,
     loadUrl, loadApp, signInIfNeeded, finish,
     upload, t0, mode, checkpoint,

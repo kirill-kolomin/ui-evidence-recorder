@@ -71,10 +71,28 @@ and the log as a run to a Show It Works storage. Without it nothing changes. See
 MIT — see `LICENSE`.
 
 
-## Timed subtitles
+## Where comments appear
 
-In recorded demos, `h.caption(text, holdMs)` keeps the frame clear and allows
-time to speak the line. After `await h.finish()`, `h.subtitles` and the adjacent
+Standalone takes keep comments in the video by default. Choose `captionMode: 'subtitles'`
+for a switchable track only. For Show It Works videos, use mixed mode.
+
+```js
+const h = await createHarness({ scenario: 'projects', appUrl, captionMode: 'mixed' });
+try {
+  await h.loadApp('/projects');
+  await h.caption('GET /api/projects'); // embedded technical label
+  await h.caption('Open the most recent project.'); // timed subtitle
+  await h.caption('request_id', { mode: 'embedded', holdMs: 2500 });
+} finally {
+  await h.finish();
+}
+```
+
+With mixed mode the recorder recognizes common URLs and API paths. Override
+any individual line with `mode: 'embedded'` or `mode: 'subtitles'`. Use `h.note()`
+for a technical label that stays visible while a subtitle is active.
+After `await h.finish()`, `h.captionMode` describes the actual caption output.
+When the take includes timed lines, `h.subtitles` and the adjacent
 `<videoPath>.subtitles.json` contain the same public `{ start, end, text }`
 entries, in seconds. Pass them as `subtitles` when registering the final
 video with Show It Works. Retiming the video also requires retiming its cues.

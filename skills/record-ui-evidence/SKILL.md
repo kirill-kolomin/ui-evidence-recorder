@@ -73,12 +73,36 @@ try {
 
 Full option and helper reference: `references/api.md`.
 
+## Choose where comments appear
+
+Respect the user's choice. For a standalone video, use the default
+`captionMode: 'embedded'` so the file makes sense in any player. For a Show It
+Works upload that accepts `subtitles`, set `captionMode: 'mixed'`. Choose
+`'subtitles'` if the user wants all captions switchable. If the destination
+cannot receive a separate track, prefer embedded comments.
+
+In mixed mode, place spoken explanations in subtitles. Keep public website
+addresses, REST methods and paths, commands and IDs in the image when viewers
+need their exact spelling. The recorder detects common URLs and API paths.
+For anything ambiguous, pass `{ mode: 'embedded' }` or `{ mode: 'subtitles' }`
+as the second argument to `h.caption`. Use `h.note('GET /api/projects')` for a
+technical label beside a simultaneous spoken explanation, then clear it with
+`h.note('')`. Omit secrets from every output, including URL query strings.
+
+After `finish()`, use `h.captionMode` and any notes you added to describe
+the actual result. In your final reply, **say which approach you chose and
+why** in the user's language. For example, “I embedded the comments so the
+download works offline.” Or “I kept the API path on screen for copying and
+used switchable subtitles for the walkthrough.” Do not claim voiceover was
+created solely because subtitles were exported.
+
 ## Rules that make the video worth watching
 
-- **Narrate every phase.** Write one short, public sentence in the project's
-  language per `h.caption()`. Recordings keep the image clear. After
-  `await h.finish()`, pass `h.subtitles` (also saved next to the recording as
+- **Narrate every phase.** Write one short public sentence per `h.caption()`
+  in the language the author requested, defaulting to the project's language.
+  After `await h.finish()`, send only nonempty `h.subtitles` (also saved in
   `<videoPath>.subtitles.json`) to `create_video_upload` as `subtitles`.
+  Omit embedded labels from that list.
   Use an uncut take or adjust every cue for cuts, speed changes and intros.
   Each hold allows time for natural speech. Keep titles and notes concise.
 - **Never let a viewer watch a blank screen.** Hold the title card over the boot,
