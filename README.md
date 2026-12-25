@@ -7,7 +7,7 @@ Playwright screencasts.
 A plain screencast opens on a blank page while the app boots, clicks land with no
 visible pointer, and nothing says what is being demonstrated. This plugin supplies
 both the technique and the code: a studio page that never navigates and hosts the
-overlays, plus a driver with a drawn cursor, highlight rings, a narration bar,
+overlays, plus a driver with a drawn cursor, highlight rings, timed subtitles,
 title cards and severity-coloured notes.
 
 ## Contents
@@ -69,3 +69,32 @@ and the log as a run to a Show It Works storage. Without it nothing changes. See
 ## Licence
 
 MIT — see `LICENSE`.
+
+
+## Where comments appear
+
+Standalone takes keep comments in the video by default. Embed technical
+descriptions, configuration rules and exact values in the frame. For Show It Works
+walkthroughs, use `captionMode: 'subtitles'` to describe actions and results on
+screen. Choose mixed mode when a recording needs both.
+
+```js
+const h = await createHarness({ scenario: 'projects', appUrl, captionMode: 'mixed' });
+try {
+  await h.loadApp('/projects');
+  await h.caption('GET /api/projects'); // embedded technical label
+  await h.caption('Open the most recent project.'); // timed subtitle
+  await h.caption('request_id', { mode: 'embedded', holdMs: 2500 });
+} finally {
+  await h.finish();
+}
+```
+
+With mixed mode the recorder recognizes common URLs and API paths. Override
+any individual line with `mode: 'embedded'` or `mode: 'subtitles'`. Use `h.note()`
+for a technical label that stays visible while a subtitle is active.
+After `await h.finish()`, `h.captionMode` describes the actual caption output.
+When the take includes timed lines, `h.subtitles` and the adjacent
+`<videoPath>.subtitles.json` contain the same public `{ start, end, text }`
+entries, in seconds. Pass them as `subtitles` when registering the final
+video with Show It Works. Retiming the video also requires retiming its cues.

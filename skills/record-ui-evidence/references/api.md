@@ -26,6 +26,7 @@ const h = await createHarness({ /* options */ });
 | `signInSelectors` | `{ email: '#email', password: '#password', submit: 'button[type="submit"]' }` | Per-project overrides for `signInIfNeeded`. |
 | `showitworks` | `{}` | Optional run upload to a Show It Works storage, see below. |
 | `mode` | `'demo'` | `'demo'` paces and draws for the camera; `'test'` runs the same scenario as a fast e2e test, see below. |
+| `captionMode` | `'embedded'` | Draw the lower bar for standalone recordings. Choose `'subtitles'` for a timed track or `'mixed'` for Show It Works with technical labels in the frame. |
 | `autoCheckpoints` | `mode === 'test'` | Record a checkpoint at every caption and after every load. |
 | `testIdAttribute` | `'data-testid'` | The attribute a checkpoint's structural snapshot keys elements by. |
 
@@ -76,7 +77,7 @@ that exists only for a viewer is dropped.
 | `card`, `hideCard`, `note`, `ring`, the ring and click ripple of `click`/`look`/`ringClick` | drawn | nothing; the studio's layers are hidden once at start, so the opening card cannot intercept a click |
 | `cursorTo` | drawn cursor glides, real mouse in 12 steps | real mouse only, in one step (hover states still apply) |
 | `typeInto` | `delay` per key, 55 ms by default | `delay: 0` |
-| `caption(text)` | drawn and held | nothing drawn |
+| `caption(text)` | drawn or exported according to captionMode and held | nothing drawn |
 | `autoCheckpoints` default | `false` | `true` |
 
 Holds you write yourself — `h.page.waitForTimeout(…)` in a scenario — are yours
@@ -146,7 +147,9 @@ With `autoCheckpoints` (the default in test mode):
 |---|---|
 | `card(title, sub?, tag?)` | Show the full-screen title card. `tag` defaults to `brand`. |
 | `hideCard()` | Reveal the app behind it. |
-| `caption(text, holdMs = 2400)` | The narration bar. Awaits the hold, so it doubles as the scenario's pacing. With `autoCheckpoints`, also a checkpoint. |
+| `caption(text, holdMs = 2400)` | Draws the line or saves a timed cue in `h.subtitles`. Only spoken cues extend the hold to allow time for speech. Passing an empty line clears the bar. Previews draw the bar. With `autoCheckpoints`, nonempty lines also mark checkpoints. |
+| `caption(text, { mode, holdMs })` | Override one line with `mode: 'embedded'` or `mode: 'subtitles'`. In mixed mode, common web addresses, REST requests and API paths stay in the video by default. |
+| `h.captionMode` | Actual output of `caption()` calls, one of `'embedded'`, `'subtitles'`, `'mixed'` or `null` for no captions. Only recordings with exported cues get a `<videoPath>.subtitles.json` file. |
 | `note(text, kind?)` | Top-right note. `kind` is `'info' \| 'pass' \| 'fail'`; omitted, it is read off a leading `PASS`/`FAIL`. `note('')` clears it. |
 | `ring(box \| null, label?)` | Draw the highlight ring by hand from a bounding box. Rarely needed directly. |
 

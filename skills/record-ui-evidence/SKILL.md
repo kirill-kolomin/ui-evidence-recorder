@@ -73,11 +73,43 @@ try {
 
 Full option and helper reference: `references/api.md`.
 
+## Choose where comments appear
+
+Respect the user's choice. For a standalone video, use the default
+`captionMode: 'embedded'` so the file makes sense in any player. If the destination cannot
+receive a separate track, prefer embedded comments. For Show It Works with
+subtitle support, choose by what the viewer needs from each comment.
+
+- Embed technical descriptions viewers will want to check in the frame.
+  This includes configuration rules, limits, commands, IDs and request parameters.
+- Use `captionMode: 'subtitles'` for a walkthrough. Subtitle the actions,
+  what changes on screen and the result so viewers can hide or hear the steps.
+- Use `captionMode: 'mixed'` for both. For example, embed “Maximum file size
+  is 20 MB” and subtitle “The uploader rejects this larger file.”
+
+The recorder detects common URLs and API paths in mixed mode. Explicitly mark
+other technical descriptions with `{ mode: 'embedded' }`.
+For anything ambiguous, pass `{ mode: 'embedded' }` or `{ mode: 'subtitles' }`
+as the second argument to `h.caption`. Use `h.note('GET /api/projects')` for a
+technical label beside a simultaneous spoken explanation, then clear it with
+`h.note('')`. Omit secrets from every output, including URL query strings.
+
+After `finish()`, use `h.captionMode` and any notes you added to describe
+the actual result. In your final reply, **say which approach you chose and
+why** in the user's language. For example, “I embedded the comments so the
+download works offline.” Or “I kept the API path on screen for copying and
+used switchable subtitles for the walkthrough.” Do not claim voiceover was
+created solely because subtitles were exported.
+
 ## Rules that make the video worth watching
 
-- **Narrate every phase.** The caption bar is the only thing telling the viewer
-  what they are looking at. A phase with no caption leaves the previous one's
-  text on screen, which actively misinforms. Hold captions 2.4–6s.
+- **Narrate every phase.** Write one short public sentence per `h.caption()`
+  in the language the author requested, defaulting to the project's language.
+  After `await h.finish()`, send only nonempty `h.subtitles` (also saved in
+  `<videoPath>.subtitles.json`) to `create_video_upload` as `subtitles`.
+  Omit embedded labels from that list.
+  Use an uncut take or adjust every cue for cuts, speed changes and intros.
+  Each hold allows time for natural speech. Keep titles and notes concise.
 - **Never let a viewer watch a blank screen.** Hold the title card over the boot,
   and cut the waiting: the harness does this for you in `loadUrl`.
 - **Highlight before you click, and highlight what matters.** `click()` rings its

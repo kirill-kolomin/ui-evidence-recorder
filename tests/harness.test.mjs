@@ -566,3 +566,90 @@ test('loadShowItWorks: explicit dir, then $EVIDENCE_SHOWITWORKS, then bare impor
     process.chdir(join(TMP, 'cwd'));
   }
 });
+
+test('recorded demo captions use the capture clock, leave frames clear and budget time to speak', async () => {
+  const h = await start({ root: freshRoot(), captionMode: 'subtitles' });
+  const clock = Date.now;
+  let now = h.t0 + 1250;
+  Date.now = () => now;
+  try {
+    h.page.waitForTimeout = async ms => { now += ms; };
+    await h.caption('  Открываем список всех записей на главной странице.  ', 300);
+    await h.caption('', 500);
+    await h.caption('保存更改。', 4500);
+    const file = await h.finish();
+    assert.equal(now - h.t0, 10110); // 400 ms for the last frame, outside the cue.
+    assert.deepEqual(h.subtitles, [
+      { start: 1.25, end: 4.71, text: 'Открываем список всех записей на главной странице.' },
+      { start: 5.21, end: 9.71, text: '保存更改。' },
+    ]);
+    assert.deepEqual(JSON.parse(readFileSync(file + '.subtitles.json', 'utf8')), h.subtitles);
+    assert.equal(evaluated().some(([fn]) => fn === 'setCaption'), false);
+  } finally {
+    Date.now = clock;
+  }
+});
+
+test('standalone captures keep the original bar and produce no subtitle file', async () => {
+  const h = await start({ root: freshRoot() });
+  await h.caption('Open this file anywhere.', 900);
+  const file = await h.finish();
+  assert.deepEqual(evaluated(), [['setCaption', 'Open this file anywhere.']]);
+  assert.deepEqual(waits(), [900]);
+  assert.deepEqual(h.subtitles, []);
+  assert.equal(existsSync(file + '.subtitles.json'), false);
+  assert.equal(h.captionMode, 'embedded');
+});
+
+test('mixed captions keep technical labels out of narration and clear the bar before speech', async () => {
+  const h = await start({ root: freshRoot(), captionMode: 'mixed' });
+  const clock = Date.now;
+  let now = h.t0;
+  Date.now = () => now;
+  try {
+    h.page.waitForTimeout = async ms => { now += ms; };
+    await h.caption('GET /v1/runs', 800);
+    await h.caption('Open https://example.test/a', 900);
+    await h.caption('Открываем отчёт.');
+    await h.caption('example.org/docs', 800);
+    await h.caption('Поле user_id', { mode: 'embedded', holdMs: 600 });
+    await h.caption('Проверяем результат.');
+    const file = await h.finish();
+    assert.deepEqual(evaluated().map(([, arg]) => arg),
+      ['GET /v1/runs', 'Open https://example.test/a', '', 'example.org/docs', 'Поле user_id', '']);
+    assert.deepEqual(h.subtitles, [
+      { start: 1.7, end: 4.1, text: 'Открываем отчёт.' },
+      { start: 5.5, end: 7.9, text: 'Проверяем результат.' },
+    ]);
+    assert.deepEqual(JSON.parse(readFileSync(file + '.subtitles.json', 'utf8')), h.subtitles);
+    assert.equal(h.captionMode, 'mixed');
+  } finally { Date.now = clock; }
+});
+
+test('a per-line choice overrides the default and invalid modes fail explicitly', async () => {
+  await assert.rejects(start({ root: freshRoot(), captionMode: 'invalid' }), /captionMode/);
+  const h = await start({ root: freshRoot() });
+  await assert.rejects(h.caption('Hello', { mode: 'typo' }), /mode/);
+  await h.caption('Open the project.', { mode: 'subtitles' });
+  assert.equal(h.captionMode, 'subtitles');
+  assert.deepEqual(evaluated(), []);
+});
+
+test('the Show It Works mixed preset sends only the spoken explanation to subtitles', async () => {
+  const h = await start({ root: freshRoot(), captionMode: 'mixed' });
+  await h.caption('/api/projects');
+  await h.caption('Check the result.');
+  assert.deepEqual(h.subtitles.map(cue => cue.text), ['Check the result.']);
+  assert.deepEqual(evaluated(), [['setCaption', '/api/projects'], ['setCaption', '']]);
+});
+
+test('standalone projects can load a CommonJS Playwright entry with a default export', async () => {
+  const root = freshRoot();
+  mkdirSync(root, { recursive: true });
+  const entry = join(root, 'playwright.cjs');
+  writeFileSync(entry, `module.exports = { chromium: { launchPersistentContext: async (...args) =>
+    (await import(${JSON.stringify(pathToFileURL(FAKE_PLAYWRIGHT).href)})).chromium.launchPersistentContext(...args) } };`);
+  const h = await start({ root, playwrightPath: entry });
+  await h.caption('Recorded locally.');
+  assert.equal(h.captionMode, 'embedded');
+});
